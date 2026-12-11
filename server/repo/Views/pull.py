@@ -14,7 +14,7 @@ class ManifestDownloadView(BaseCliView):
         if not reference:
             return Response({"error": "reference is required"}, status=status.HTTP_400_BAD_REQUEST)
         repo = get_object_or_404(
-            models.Repository, name=repository, created_by=request.user
+            models.Repository, name=repository, created_by=request.user,active=True
         )
         if reference.startswith("sha256:"):
             link = get_object_or_404(
@@ -41,7 +41,7 @@ class ManifestDownloadView(BaseCliView):
 class BlobDownloadView(BaseCliView):
 
     def get_blob(self, user, repository, digest):
-        repo = get_object_or_404(models.Repository, name=repository, created_by=user)
+        repo = get_object_or_404(models.Repository, name=repository, created_by=user,active=True)
         link = get_object_or_404(
             models.RepositoryBlob, repository=repo, blob__digest=digest
         )
@@ -84,7 +84,7 @@ class TagListView(BaseCliView):
     def get(self, request):
         repository = request.GET.get("repository")
         repo = get_object_or_404(
-            models.Repository, name=repository, created_by=request.user
+            models.Repository, name=repository, created_by=request.user,active=True
         )
 
         tags = (

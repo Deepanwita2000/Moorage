@@ -1,7 +1,7 @@
 from django.db import models
 import  uuid,os
 from django.conf import settings
-#TODO: Create an api for cli to push all digest of all layers to store them in a model
+
 class Repository(models.Model):
     id = models.UUIDField(primary_key=True,default=uuid.uuid7,editable=False)
     name=models.CharField(max_length=100,unique=True)
@@ -11,6 +11,7 @@ class Repository(models.Model):
     description = models.TextField(blank=True, default="")
     markdown=models.TextField(blank=True,null=True)
     created_by=models.ForeignKey("accounts.User",on_delete=models.CASCADE)
+    active=models.BooleanField(default=True)
     
     
 class UploadSession(models.Model):

@@ -10,7 +10,7 @@ from accounts.common import BaseCliView
 
 class CheckRepo(BaseCliView):
     def get(self,request,repository):
-        repo = models.Repository.objects.filter(name=repository,created_by=request.user).exists()
+        repo = models.Repository.objects.filter(name=repository,created_by=request.user,active=True).exists()
         if not repo:
             return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_200_OK)
@@ -24,7 +24,7 @@ class Check_Blob(BaseCliView):
         blob = models.Blob.objects.filter(digest=digest).first()
         if (not blob) or ( not models.RepositoryBlob.objects.filter(blob=blob,repository__created_by=request.user).exists()):
             return Response(status=status.HTTP_404_NOT_FOUND)        
-        repo = models.Repository.objects.filter(name=unquote(repository), created_by=request.user).first()
+        repo = models.Repository.objects.filter(name=unquote(repository), created_by=request.user,active=True).first()
         if not repo:
             return Response(status=status.HTTP_404_NOT_FOUND)
         
@@ -42,7 +42,7 @@ class BlobUploadViewSet(BaseCliView):
     def post(self, request, repository=None):
         repository=unquote(repository)
         # print("========== DOCKER UPLOAD REQUEST ==========")
-        repo=models.Repository.objects.filter(name=repository,created_by=request.user).first()
+        repo=models.Repository.objects.filter(name=repository,created_by=request.user,active=True).first()
         if not repo:
             return Response({"error": "Repository not found"},status=status.HTTP_404_NOT_FOUND)
         session = models.UploadSession.objects.create(repo=repo,offset=0,status="pending")
@@ -217,7 +217,7 @@ class ManifestUploadViewSet(BaseCliView):
         reference = unquote(reference)
 
         # 1. repo must belong to this user
-        repo = models.Repository.objects.filter(name=repository, created_by=request.user).first()
+        repo = models.Repository.objects.filter(name=repository, created_by=request.user,active=True).first()
         if not repo:
             return Response({"error": "Repository not found"}, status=status.HTTP_404_NOT_FOUND)
 

@@ -4,6 +4,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[derive(Serialize)]
+pub struct CLiLogin{
+    pub username:String,
+    pub token:String,
+}
+
+
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Manifest {

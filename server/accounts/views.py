@@ -36,7 +36,6 @@ class LoginUser(ViewSet):
     def list(self,reuqst):
         return Response({"Version":os.environ.get("VERSION","")})
     def create(self,request):
-        print(request.data)
         try:
 
             username=request.data.get("username")
@@ -50,7 +49,7 @@ class LoginUser(ViewSet):
                 for i in a:
                     i.delete()
                 token=Token.objects.create(user=user)
-                return Response({"RES":True,"token":token.key,"data":{"full_name":user.name}})
+                return Response({"RES":True,"token":token.key,"data":{"full_name":user.name,"is_admin":user.is_superuser}})
             return Response({"RES": False,"msg": "Invalid username or password."})
 
         except Exception as e:
@@ -143,7 +142,8 @@ class MyAccessToken(BaseClass):
                 "description": token.description,
                 "created_at": token.created_at,
                 "expires_at": token.expires_at,
-                "is_active": token.is_active
+                "is_active": token.is_active,
+                "username":user.username
             }
         })
 
@@ -205,3 +205,5 @@ class DeleteMyAccessToken(BaseClass):
             return Response({"RES": False,"msg": "Access token not found.","data": None})
         token.delete()
         return Response({"RES": True,"msg": "Access token deleted successfully.","data": None})
+
+

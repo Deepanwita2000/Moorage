@@ -23,6 +23,7 @@ Create_Router = SimpleRouter()
 
 Create_Router.register("my-repository",create.MyRepository,basename="create-my-repository")
 Create_Router.register("delete-my-repository",create.DeleteMyRepository,basename="delete-my-repository")
+Create_Router.register("delete-my-tag",create.DeleteMyTag,basename="delete-my-tag")
 # ---------------------------------------------------------------------------
 # Edit_Router – Create-only ViewSets (edit.py)
 # ---------------------------------------------------------------------------

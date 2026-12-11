@@ -2,6 +2,7 @@ app_name="hub"
 from django.urls import path
 from .Views.push import *
 from .Views import pull as pull_image
+from .Views import cli_functions
 
 urlpatterns = [
     path("push/<path:repository>/check/",CheckRepo.as_view(),name="repo_checking"),
@@ -13,4 +14,7 @@ urlpatterns = [
     path("pull/manifests/",pull_image.ManifestDownloadView.as_view()),
     path("pull/blobs/",pull_image.BlobDownloadView.as_view()),
     path("pull/tags/list",pull_image.TagListView.as_view()),
+    # CLi functions#
+    path("cli_functions/login/",cli_functions.cli_login),
+
 ]

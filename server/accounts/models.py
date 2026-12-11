@@ -34,10 +34,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 class CliToken(models.Model):
     id = models.UUIDField( primary_key=True, default=uuid.uuid7, editable=False )
     token = models.CharField(max_length=100, unique=True)
+    #TODO: implement Hashing for the token
     user=models.ForeignKey(User,on_delete=models.CASCADE)
     name = models.CharField(max_length=150)
     description = models.CharField(max_length=150,blank=True)
-    created_at= models.DateTimeField(auto_now_add=True)
+    created_at= models.DateTimeField(auto_now_add=True)#TODO:add index to this field
     updated_at=models.DateTimeField(auto_now=True)
     expires_at=models.DateTimeField(null=True,blank=True)
     is_active = models.BooleanField(default=True)

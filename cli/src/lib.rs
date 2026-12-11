@@ -50,3 +50,19 @@ pub fn clear_file(file_path: PathBuf) {
     let _ = fs::remove_dir_all(&file_path);
     let _ = fs::remove_file(file_path.with_extension("tar"));
 }
+
+pub fn get_docker_path() -> Result<String, Box<dyn std::error::Error>> {
+    let out = std::process::Command::new("docker")
+    .args(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"])
+    .output()?;
+    if out.status.success(){
+        let host=String::from_utf8(out.stdout)?;
+        
+        match host.strip_prefix("unix://") {
+            Some(path) => return Ok(path.to_string()),           // "/Users/you/.docker/run/docker.sock"
+            None => return Err("unsupported Docker host".into()),
+        };
+     }
+    // TODO: implement Fallback
+    Err(String::from_utf8_lossy(&out.stderr).into())
+}

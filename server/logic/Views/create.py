@@ -5,9 +5,9 @@ URL prefix: /logic/views/create/<basename>/
 
 from rest_framework.response import Response
 from accounts.common import BaseClass
-from repo.models import Repository
+from repo.models import Repository,Tag
 from .serializer import RepositorySerializer
-
+from logic.tasks import delete_tag
 
 # ---------------------------------------------------------------------------
 # Repository – Create
@@ -44,3 +44,17 @@ class DeleteMyRepository(BaseClass):
     def create(self, request):
         print(request.data)
         return Response({"RES": True, "msg": "Deleted Repository."})
+
+class DeleteMyTag(BaseClass):
+    """
+    POST /logic/views/create/delete-my-tag/
+    """
+    def create(self, request):
+        print(request.data)
+        tag_id=request.data.get("tag_id")
+        tag=Tag.objects.get(pk=tag_id)
+        manifest_id=tag.manifest.pk
+        repo_id=tag.repository.pk
+        delete_tag.delay(manifest_id,repo_id)
+        tag.delete()
+        return Response({"RES": True, "msg": "Deleted Tag"})

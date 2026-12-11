@@ -6,12 +6,13 @@ mod structures;
 use login::init_login;
 use pull_image::pull;
 use push_image::push;
+mod init;
 
 fn print_usage(program: &str) {
     println!("Usage:");
     println!("  {program} push <Image:Tag> Pushing New Image");
     println!("  {program} Pull <Image:Tag> Pulling a New Image");
-    println!("  {program} login <Auth token> Login in cli");
+    println!("  {program} login <user_name> Login in cli");
     println!("Default Tag is 'latest' ");
 }
 

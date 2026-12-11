@@ -13,6 +13,7 @@ use std::{
 };
 use tar::Archive;
 use uuid::Uuid;
+use moor::get_docker_path;
 
 const EXPORT_PATH: &str = "/tmp/Moorage/download";
 const BASE_DOMAIN: &str = "http://127.0.0.1:8000/v1/";
@@ -63,7 +64,7 @@ pub fn push(image_reference: &str) {
 fn pull_image(image_reference: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
     // handel 404 here
     let client = reqwest::blocking::Client::builder()
-        .unix_socket("/var/run/docker.sock") //TODO: docker socket address may not be same for every system
+        .unix_socket(get_docker_path()?) //TODO: docker socket address may not be same for every system
         .timeout(Duration::from_secs(60)) // big images take a while; default is 30s
         .build()?;
 

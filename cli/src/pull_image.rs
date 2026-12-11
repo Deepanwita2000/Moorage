@@ -11,6 +11,7 @@ use tar::Builder;
 use urlencoding::encode;
 use uuid::Uuid;
 use std::time::Duration;
+use moor::get_docker_path;
 
 const EXPORT_PATH: &str = "/tmp/Moorage/download";
 const BASE_DOMAIN: &str = "http://127.0.0.1:9000/v1/pull/";
@@ -171,7 +172,7 @@ fn download_all_manifest(
 
 fn load_image(file_path:&Path) -> Result<(), Box<dyn std::error::Error>>{
     let client = reqwest::blocking::Client::builder()
-    .unix_socket("/var/run/docker.sock")
+    .unix_socket(get_docker_path()?)
     .timeout(None) 
     .build()?;
 
