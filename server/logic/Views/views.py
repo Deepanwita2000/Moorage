@@ -4,11 +4,12 @@ URL prefix: /logic/views/view/<basename>/
 """
 import json
 from rest_framework.response import Response
-from accounts.common import BaseClass
+from accounts.common import BaseClass,BaseAdminClass
 from repo.models import (Repository,Blob,Manifest,RepositoryManifest,Tag)
 from .serializer import (RepositorySerializer,BlobSerializer,ManifestSerializer,RepositoryManifestSerializer,TagSerializer)
 from rest_framework.pagination import PageNumberPagination
-
+from accounts.models import User
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 # ---------------------------------------------------------------------------
 # Repository – Read
 # ---------------------------------------------------------------------------
@@ -143,3 +144,43 @@ class TagViewSet(BaseClass):
             return Response({"RES": False, "msg": "Tag not found.", "data": ""})
         serializer = TagSerializer(tag)
         return Response({"RES": True, "msg": "", "data": serializer.data})
+
+
+
+# VIEW USERS
+class ViewUser(BaseAdminClass):
+
+    def list(self, request):
+        users = User.objects.order_by("username").values("id","username","email","name","is_superuser")
+        page_number = request.query_params.get("page", 1)
+        paginator = Paginator(users, 10)
+
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        return Response({
+            "RES": True,
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page_obj.number,
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+            "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+            "data": list(page_obj.object_list)
+        })
+
+    def create(self, request):
+        user_id = request.data.get("user_id")
+        try:
+            user = User.objects.values(
+            "id",
+            "username",
+            "email",
+            "name",
+            "is_superuser"
+        ).get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"RES": False, "msg": "User not found"})
+        return Response({"RES": True, "data":user})

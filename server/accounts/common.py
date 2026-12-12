@@ -1,6 +1,6 @@
 from rest_framework.viewsets import ViewSet
 from rest_framework.authentication import TokenAuthentication,SessionAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated,IsAdminUser
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from accounts.models import CliToken
@@ -11,6 +11,11 @@ from django.core.cache import cache
 class BaseClass(ViewSet):
     authentication_classes=[TokenAuthentication,SessionAuthentication]
     permission_classes=[IsAuthenticated]
+
+class BaseAdminClass(ViewSet):
+    authentication_classes=[TokenAuthentication,SessionAuthentication]
+    permission_classes=[IsAdminUser]
+
 
 class CliTokenAuthentication(BaseAuthentication):
 

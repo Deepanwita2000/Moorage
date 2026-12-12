@@ -7,6 +7,7 @@ from repo.models import (
     RepositoryManifest,
     Tag,
 )
+from accounts.models import User
 
 
 class RepositorySerializer(serializers.ModelSerializer):

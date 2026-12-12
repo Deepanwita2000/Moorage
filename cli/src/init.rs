@@ -13,6 +13,6 @@ pub fn init(){
     // TODO: write code to check the domain correctness
 
     //TODO: use config file to store the base domain
-    let entry = Entry::new("Moorage", "Etheric_Sea").unwrap();
+    let entry = Entry::new("Moorage", "base_domain").unwrap();
     entry.set_password(&base_url.trim()).unwrap();
 }
