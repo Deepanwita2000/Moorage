@@ -9,6 +9,7 @@ from accounts.serializer import CliTokenSerializer
 import secrets
 from django.utils import timezone
 from datetime import timedelta
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 User = get_user_model()
 
 
@@ -103,13 +104,31 @@ class MyAccount(BaseClass):
 
 class MyAccessToken(BaseClass):
     def list(self, request):
-        tokens = CliToken.objects.filter(user=request.user).order_by("-created_at")
-        if not tokens.exists():
-            return Response({"RES": False,"msg": "Access token not found."})
-        return Response({"RES": True,"data": CliTokenSerializer(tokens,many=True).data})
+        tokens = CliToken.objects.filter(
+            user=request.user
+        ).order_by("-created_at")
 
+        paginator = Paginator(tokens, 10)
+        page = request.query_params.get("page", 1)
 
+        try:
+            page_obj = paginator.page(page)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
 
+        return Response({
+            "RES": True,
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page_obj.number,
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+            "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+            "data": CliTokenSerializer(page_obj, many=True).data
+        })
+
+   
     def create(self, request):
         user = request.user
 

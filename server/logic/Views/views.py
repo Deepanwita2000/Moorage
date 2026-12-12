@@ -3,12 +3,13 @@ Only Read-only operations are defined here.
 URL prefix: /logic/views/view/<basename>/
 """
 import json
+from accounts.models import User
 from rest_framework.response import Response
 from accounts.common import BaseClass
 from repo.models import (Repository,Blob,Manifest,RepositoryManifest,Tag)
-from .serializer import (RepositorySerializer,BlobSerializer,ManifestSerializer,RepositoryManifestSerializer,TagSerializer)
+from .serializer import (RepositorySerializer,BlobSerializer,ManifestSerializer,RepositoryManifestSerializer,TagSerializer, UserSerializer)
 from rest_framework.pagination import PageNumberPagination
-
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 # ---------------------------------------------------------------------------
 # Repository – Read
 # ---------------------------------------------------------------------------
@@ -143,3 +144,45 @@ class TagViewSet(BaseClass):
             return Response({"RES": False, "msg": "Tag not found.", "data": ""})
         serializer = TagSerializer(tag)
         return Response({"RES": True, "msg": "", "data": serializer.data})
+
+
+
+
+# VIEW USERS
+class ViewUser(BaseClass):
+
+    def list(self, request):
+        # users = User.objects.exclude(username="admin").order_by("username")
+        users = User.objects.exclude(is_staff=True).order_by("username")
+        page_number = request.query_params.get("page", 1)
+        paginator = Paginator(users, 10)
+
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+
+        serializer = UserSerializer(page_obj, many=True)
+
+        return Response({
+            "RES": True,
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page_obj.number,
+            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+            "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+            "data": serializer.data
+        })
+
+    def create(self, request):
+        user_id = request.data.get("user_id")
+
+        try:
+            user = User.objects.exclude(username="admin").get(id=user_id)
+
+        except User.DoesNotExist:
+            return Response({"RES": False, "msg": "User not found"})
+        serializer = UserSerializer(user)
+        return Response({"RES": True, "data": serializer.data})

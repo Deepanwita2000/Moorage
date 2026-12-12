@@ -7,6 +7,7 @@ from repo.models import (
     RepositoryManifest,
     Tag,
 )
+from accounts.models import User
 
 
 class RepositorySerializer(serializers.ModelSerializer):
@@ -132,3 +133,24 @@ class TagSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         
+
+
+
+
+
+class UserSerializer(serializers.ModelSerializer):
+
+    is_admin = serializers.BooleanField(
+        source="is_superuser",
+        required=False
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "username",
+            "email",
+            "name",
+            "is_admin"
+        ]
