@@ -1,0 +1,9 @@
+README.md
+.git/
+.gitignore/
+docker-compose.yml
+Dockerfile
+logs
+node_modules/
+.vscode/
+.next/

@@ -1,0 +1,6 @@
+services:
+  project:
+    image: osm_fontend
+    restart: always
+    ports: 
+      - "3000:3000"

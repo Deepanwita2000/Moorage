@@ -18,10 +18,12 @@ import {
   FileText,
   Pencil,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import RepoIcon from "@/components/RepoIcon";
 import CreateTagModal from "@/components/CreateTagModal";
 import RepoIconModal from "@/components/RepoIconModal";
+import GitHubMarkdown from "@/components/GitHubMarkdown";
 import {
   api,
   API_BASE_URL,
@@ -39,186 +41,6 @@ function formatBytes(bytes: number, decimals = 2) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-function renderInline(text: string): React.ReactNode {
-  const parts: React.ReactNode[] = [];
-  const regex = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
-    }
-    const token = match[0];
-    if (token.startsWith("`") && token.endsWith("`")) {
-      parts.push(
-        <code
-          key={match.index}
-          className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-mono text-[11px]"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong
-          key={match.index}
-          className="font-semibold text-zinc-900 dark:text-zinc-100"
-        >
-          {token.slice(2, -2)}
-        </strong>
-      );
-    } else if (
-      token.startsWith("[") &&
-      token.includes("](") &&
-      token.endsWith(")")
-    ) {
-      const linkText = token.slice(1, token.indexOf("]("));
-      const linkUrl = token.slice(token.indexOf("](") + 2, -1);
-      parts.push(
-        <a
-          key={match.index}
-          href={linkUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          {linkText}
-        </a>
-      );
-    }
-    lastIndex = regex.lastIndex;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
-  }
-
-  return parts.length > 0 ? parts : text;
-}
-
-function SimpleMarkdownRenderer({ content }: { content: string }) {
-  if (!content || !content.trim()) {
-    return (
-      <div className="py-6 text-center text-xs text-zinc-400 italic">
-        No markdown documentation provided for this repository.
-      </div>
-    );
-  }
-
-  const lines = content.split("\n");
-  const elements: React.ReactNode[] = [];
-  let inCodeBlock = false;
-  let codeBlockLines: string[] = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
-    if (line.trim().startsWith("```")) {
-      if (inCodeBlock) {
-        elements.push(
-          <div
-            key={`code-${i}`}
-            className="my-3 p-3.5 rounded-lg bg-zinc-900 text-zinc-100 font-mono text-xs overflow-x-auto border border-zinc-800"
-          >
-            <pre className="whitespace-pre">{codeBlockLines.join("\n")}</pre>
-          </div>
-        );
-        codeBlockLines = [];
-        inCodeBlock = false;
-      } else {
-        inCodeBlock = true;
-      }
-      continue;
-    }
-
-    if (inCodeBlock) {
-      codeBlockLines.push(line);
-      continue;
-    }
-
-    if (line.startsWith("# ")) {
-      elements.push(
-        <h1
-          key={`h1-${i}`}
-          className="text-lg font-bold text-zinc-900 dark:text-zinc-50 mt-4 mb-2 pb-1 border-b border-zinc-200 dark:border-zinc-800"
-        >
-          {renderInline(line.slice(2))}
-        </h1>
-      );
-    } else if (line.startsWith("## ")) {
-      elements.push(
-        <h2
-          key={`h2-${i}`}
-          className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-3.5 mb-1.5 pb-1 border-b border-zinc-200 dark:border-zinc-800"
-        >
-          {renderInline(line.slice(3))}
-        </h2>
-      );
-    } else if (line.startsWith("### ")) {
-      elements.push(
-        <h3
-          key={`h3-${i}`}
-          className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mt-3 mb-1"
-        >
-          {renderInline(line.slice(4))}
-        </h3>
-      );
-    } else if (line.startsWith("> ")) {
-      elements.push(
-        <blockquote
-          key={`bq-${i}`}
-          className="my-2 pl-3 border-l-2 border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 italic text-xs"
-        >
-          {renderInline(line.slice(2))}
-        </blockquote>
-      );
-    } else if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
-      elements.push(
-        <li
-          key={`li-${i}`}
-          className="ml-5 list-disc text-xs text-zinc-700 dark:text-zinc-300 my-0.5"
-        >
-          {renderInline(line.trim().slice(2))}
-        </li>
-      );
-    } else if (/^\d+\.\s/.test(line.trim())) {
-      elements.push(
-        <li
-          key={`oli-${i}`}
-          className="ml-5 list-decimal text-xs text-zinc-700 dark:text-zinc-300 my-0.5"
-        >
-          {renderInline(line.trim().replace(/^\d+\.\s/, ""))}
-        </li>
-      );
-    } else if (line.trim() === "") {
-      elements.push(<div key={`sp-${i}`} className="h-2" />);
-    } else {
-      elements.push(
-        <p
-          key={`p-${i}`}
-          className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed my-1"
-        >
-          {renderInline(line)}
-        </p>
-      );
-    }
-  }
-
-  if (inCodeBlock && codeBlockLines.length > 0) {
-    elements.push(
-      <div
-        key="code-end"
-        className="my-3 p-3.5 rounded-lg bg-zinc-900 text-zinc-100 font-mono text-xs overflow-x-auto border border-zinc-800"
-      >
-        <pre className="whitespace-pre">{codeBlockLines.join("\n")}</pre>
-      </div>
-    );
-  }
-
-  return <div className="space-y-0.5 break-words">{elements}</div>;
-}
-
 export default function RepoDetailsClient() {
   const params = useParams<{ id: string }>();
   const rawId = Array.isArray(params?.id) ? params.id[0] : params?.id;
@@ -228,6 +50,11 @@ export default function RepoDetailsClient() {
   const [activeTab, setActiveTab] = useState<"tags" | "blobs">("tags");
   const [tags, setTags] = useState<TagItem[]>([]);
   const [blobs, setBlobs] = useState<BlobItem[]>([]);
+  const [blobsLoaded, setBlobsLoaded] = useState(false);
+  const [isLoadingBlobs, setIsLoadingBlobs] = useState(false);
+  const [selectedTagIds, setSelectedTagIds] = useState<number[]>([]);
+  const [isDeletingTags, setIsDeletingTags] = useState(false);
+  const [tagDeleteError, setTagDeleteError] = useState("");
   const [isLoading, setIsLoading] = useState(Boolean(repoId));
   const [errorMsg, setErrorMsg] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -292,8 +119,77 @@ export default function RepoDetailsClient() {
     }
   };
 
+  const fetchBlobs = async () => {
+    if (!repoId) return;
+    setIsLoadingBlobs(true);
+    try {
+      const blobsRes = await api.getBlobs(repoId);
+      if (blobsRes.RES && Array.isArray(blobsRes.data)) {
+        setBlobs(blobsRes.data);
+      } else {
+        setBlobs([]);
+      }
+      setBlobsLoaded(true);
+    } catch {
+      setErrorMsg("Failed to connect to API server at " + API_BASE_URL);
+    } finally {
+      setIsLoadingBlobs(false);
+    }
+  };
+
+  const handleSelectBlobsTab = () => {
+    setActiveTab("blobs");
+    fetchBlobs();
+  };
+
+  const toggleTagSelection = (tagId: number) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(tagId)
+        ? prev.filter((id) => id !== tagId)
+        : [...prev, tagId]
+    );
+  };
+
+  const toggleSelectAllTags = () => {
+    if (selectedTagIds.length === tags.length) {
+      setSelectedTagIds([]);
+    } else {
+      setSelectedTagIds(tags.map((t) => t.id));
+    }
+  };
+
+  const handleDeleteSelectedTags = async () => {
+    if (!repo || selectedTagIds.length === 0 || isDeletingTags) return;
+    setIsDeletingTags(true);
+    setTagDeleteError("");
+    try {
+      const { deletedIds, failedIds, errorMsg: delError } =
+        await api.deleteTags(selectedTagIds);
+
+      if (deletedIds.length > 0) {
+        const deletedSet = new Set(deletedIds);
+        setTags((prev) => prev.filter((t) => !deletedSet.has(t.id)));
+        setSelectedTagIds(failedIds.map(Number));
+        handleRefresh();
+      }
+
+      if (failedIds.length > 0) {
+        setTagDeleteError(delError || "Failed to delete selected tags.");
+      }
+    } catch (err: unknown) {
+      setTagDeleteError(
+        err instanceof Error ? err.message : "Failed to delete selected tags."
+      );
+    } finally {
+      setIsDeletingTags(false);
+    }
+  };
+
   const handleRefresh = () => {
     setRefreshKey((k) => k + 1);
+    if (activeTab === "blobs") {
+      fetchBlobs();
+    }
   };
 
   useEffect(() => {
@@ -306,10 +202,9 @@ export default function RepoDetailsClient() {
       setErrorMsg("");
 
       try {
-        const [repoRes, tagsRes, blobsRes] = await Promise.all([
+        const [repoRes, tagsRes] = await Promise.all([
           api.getRepository(repoId),
           api.getTags(repoId),
-          api.getBlobs(repoId),
         ]);
 
         if (isCancelled) return;
@@ -341,14 +236,10 @@ export default function RepoDetailsClient() {
 
         if (tagsRes.RES && Array.isArray(tagsRes.data)) {
           setTags(tagsRes.data);
+          setSelectedTagIds([]);
         } else {
           setTags([]);
-        }
-
-        if (blobsRes.RES && Array.isArray(blobsRes.data)) {
-          setBlobs(blobsRes.data);
-        } else {
-          setBlobs([]);
+          setSelectedTagIds([]);
         }
       } catch {
         if (!isCancelled) {
@@ -548,7 +439,7 @@ export default function RepoDetailsClient() {
 
                 <button
                   type="button"
-                  onClick={() => setActiveTab("blobs")}
+                  onClick={handleSelectBlobsTab}
                   className={`px-3.5 py-2 text-xs font-semibold rounded-t-lg border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
                     activeTab === "blobs"
                       ? "border-zinc-900 dark:border-zinc-100 text-zinc-900 dark:text-zinc-100 bg-zinc-50 dark:bg-zinc-800/40"
@@ -556,11 +447,51 @@ export default function RepoDetailsClient() {
                   }`}
                 >
                   <HardDrive className="w-3.5 h-3.5" />
-                  <span>Blobs ({blobs.length})</span>
+                  <span>{blobsLoaded ? `Blobs (${blobs.length})` : "Blobs"}</span>
                 </button>
               </div>
 
+              {activeTab === "tags" && (
+                <div className="pb-2 flex items-center gap-2">
+                  {selectedTagIds.length > 0 && (
+                    <span className="text-[11px] text-zinc-500 font-medium">
+                      {selectedTagIds.length} selected
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleDeleteSelectedTags}
+                    disabled={selectedTagIds.length === 0 || isDeletingTags}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      selectedTagIds.length > 0
+                        ? "border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 cursor-pointer"
+                        : "border-zinc-200 dark:border-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed opacity-60"
+                    } disabled:opacity-50`}
+                    title={
+                      selectedTagIds.length > 0
+                        ? `Delete ${selectedTagIds.length} selected tag${selectedTagIds.length > 1 ? "s" : ""}`
+                        : "Select tags to delete"
+                    }
+                  >
+                    {isDeletingTags ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
+                    {selectedTagIds.length > 0 && (
+                      <span>Delete ({selectedTagIds.length})</span>
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
+
+            {activeTab === "tags" && tagDeleteError && (
+              <div className="px-6 py-2.5 bg-red-50 dark:bg-red-950/40 border-b border-red-200 dark:border-red-900 text-red-700 dark:text-red-400 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{tagDeleteError}</span>
+              </div>
+            )}
 
             {/* Tab Content */}
             {activeTab === "tags" && (
@@ -568,7 +499,22 @@ export default function RepoDetailsClient() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-zinc-50 dark:bg-zinc-800/50 text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Tag</th>
+                      <th className="px-4 py-3 font-medium">
+                        <div className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={
+                              tags.length > 0 &&
+                              selectedTagIds.length === tags.length
+                            }
+                            onChange={toggleSelectAllTags}
+                            disabled={tags.length === 0}
+                            aria-label="Select all tags"
+                            className="w-3.5 h-3.5 rounded border-zinc-300 dark:border-zinc-700 accent-zinc-900 dark:accent-zinc-100 cursor-pointer disabled:opacity-40"
+                          />
+                          <span>Tag</span>
+                        </div>
+                      </th>
                       <th className="px-4 py-3 font-medium">Manifest Digest</th>
                       <th className="px-4 py-3 font-medium">Media Type</th>
                       <th className="px-4 py-3 font-medium">Updated</th>
@@ -591,13 +537,26 @@ export default function RepoDetailsClient() {
                       tags.map((tag) => (
                         <tr
                           key={tag.id}
-                          className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30 transition-colors"
+                          className={`hover:bg-zinc-50/50 dark:hover:bg-zinc-800/30 transition-colors ${
+                            selectedTagIds.includes(tag.id)
+                              ? "bg-zinc-50/80 dark:bg-zinc-800/40"
+                              : ""
+                          }`}
                         >
                           <td className="px-4 py-3 font-semibold text-zinc-900 dark:text-zinc-100">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-mono text-[11px]">
-                              <TagIcon className="w-3 h-3 text-zinc-400" />
-                              {tag.name}
-                            </span>
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={selectedTagIds.includes(tag.id)}
+                                onChange={() => toggleTagSelection(tag.id)}
+                                aria-label={`Select tag ${tag.name}`}
+                                className="w-3.5 h-3.5 rounded border-zinc-300 dark:border-zinc-700 accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
+                              />
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-mono text-[11px]">
+                                <TagIcon className="w-3 h-3 text-zinc-400" />
+                                {tag.name}
+                              </span>
+                            </div>
                           </td>
                           <td className="px-4 py-3 font-mono text-[11px] text-zinc-500">
                             <div className="flex items-center gap-1.5">
@@ -679,7 +638,7 @@ export default function RepoDetailsClient() {
                           colSpan={4}
                           className="p-8 text-center text-zinc-500"
                         >
-                          {isLoading
+                          {isLoadingBlobs
                             ? "Loading blobs..."
                             : "No blobs found for this repository."}
                         </td>
@@ -806,7 +765,7 @@ export default function RepoDetailsClient() {
                     />
                   ) : (
                     <div className="min-h-[240px] p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/30">
-                      <SimpleMarkdownRenderer content={markdownInput} />
+                      <GitHubMarkdown content={markdownInput} />
                     </div>
                   )}
 
@@ -841,7 +800,7 @@ export default function RepoDetailsClient() {
                   </div>
                 </div>
               ) : (
-                <SimpleMarkdownRenderer content={repo.markdown || ""} />
+                <GitHubMarkdown content={repo.markdown || ""} />
               )}
             </div>
           </div>

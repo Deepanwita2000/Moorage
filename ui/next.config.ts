@@ -6,7 +6,7 @@ const projectRoot = path.resolve(
 );
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: "standalone",
   experimental: {
     agentFeedback: true,
   },

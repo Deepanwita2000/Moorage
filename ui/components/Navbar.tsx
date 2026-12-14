@@ -3,8 +3,16 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Vault, User, LogOut, KeyRound } from "lucide-react";
+import {
+  Vault,
+  User,
+  LogOut,
+  KeyRound,
+  ChevronDown,
+  Palette,
+} from "lucide-react";
 import { api, UserProfile } from "@/lib/api";
+import ThemeSwitcher from "./ThemeSwitcher";
 
 export default function Navbar() {
   const router = useRouter();
@@ -50,7 +58,6 @@ export default function Navbar() {
     }
   };
 
-  // Close popup when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -72,92 +79,122 @@ export default function Navbar() {
   const displayName =
     profile?.full_name?.trim() || profile?.username?.trim() || "";
   const displayEmail = profile?.email?.trim() || "";
+  const initials = displayName
+    ? displayName
+        .split(/\s+/)
+        .map((n) => n[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase()
+    : "";
 
   return (
-    <header className="h-16 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-6 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-16 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
       {/* Left: Logo */}
-      <Link href="/" className="flex items-center gap-2.5 group">
-        <div className="w-9 h-9 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+      <Link href="/" className="flex items-center gap-3 group">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-zinc-900 to-zinc-700 text-white dark:from-zinc-100 dark:to-zinc-300 dark:text-zinc-900 flex items-center justify-center shadow-sm ring-1 ring-black/5 dark:ring-white/10 transition-transform group-hover:scale-105">
           <Vault className="w-5 h-5" />
         </div>
         <div className="flex flex-col">
-          <span className="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100 leading-none">
-            Moorage
-          </span>
-          <span className="text-[11px] text-zinc-500 font-medium">
+          <div className="flex items-center gap-2">
+            <span className="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50 leading-none">
+              Moorage
+            </span>
+          </div>
+          <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mt-0.5">
             Document Hub
           </span>
         </div>
       </Link>
 
-      {/* Right: Profile Icon & Dropdown Popup */}
-      <div className="relative" ref={dropdownRef}>
-        <button
-          type="button"
-          onClick={() => setIsProfileOpen(!isProfileOpen)}
-          aria-label="User Profile"
-          aria-expanded={isProfileOpen}
-          className="relative flex items-center justify-center w-9 h-9 rounded-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 transition-colors border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-400"
-        >
-          <User className="w-5 h-5" />
-          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-zinc-950 rounded-full"></span>
-        </button>
+      {/* Right: Theme Switcher + Profile Dropdown */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* <ThemeSwitcher /> */}
 
-        {/* Profile Popup Menu */}
-        {isProfileOpen && (
-          <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-lg py-1.5 z-50">
-            {/* User Info Header */}
-            {(displayName || displayEmail) && (
+        <div className="relative" ref={dropdownRef}>
+          <button
+            type="button"
+            onClick={() => setIsProfileOpen(!isProfileOpen)}
+            aria-label="User Profile"
+            aria-expanded={isProfileOpen}
+            className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-zinc-100/90 hover:bg-zinc-200/80 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 transition-colors border border-zinc-200/90 dark:border-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-400 dark:focus:ring-zinc-600 cursor-pointer"
+          >
+            <div className="relative flex items-center justify-center w-7 h-7 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[11px] font-semibold">
+              {initials || <User className="w-4 h-4" />}
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white dark:border-zinc-900 rounded-full" />
+            </div>
+            {displayName && (
+              <span className="hidden md:inline text-xs font-medium max-w-28 truncate">
+                {displayName}
+              </span>
+            )}
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-150 ${
+                isProfileOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {/* Profile Popup Menu */}
+          {isProfileOpen && (
+            <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl py-1.5 z-50">
+              {(displayName || displayEmail) && (
+                <Link
+                  href="/profile"
+                  onClick={() => setIsProfileOpen(false)}
+                  className="block px-4 py-2.5 border-b border-zinc-100 dark:border-zinc-800 mb-1 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 rounded-t-xl transition-colors"
+                >
+                  {displayName && (
+                    <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                      {displayName}
+                    </p>
+                  )}
+                  {displayEmail && (
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                      {displayEmail}
+                    </p>
+                  )}
+                </Link>
+              )}
+
               <Link
                 href="/profile"
                 onClick={() => setIsProfileOpen(false)}
-                className="block px-3.5 py-2 border-b border-zinc-100 dark:border-zinc-800 mb-1 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 rounded-t-lg transition-colors"
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left"
               >
-                {displayName && (
-                  <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                    {displayName}
-                  </p>
-                )}
-                {displayEmail && (
-                  <p className="text-[11px] text-zinc-500 truncate">
-                    {displayEmail}
-                  </p>
-                )}
+                <User className="w-4 h-4 text-zinc-400" />
+                <span>My Profile</span>
               </Link>
-            )}
 
-            {/* Option 1: My Profile */}
-            <Link
-              href="/profile"
-              onClick={() => setIsProfileOpen(false)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left"
-            >
-              <User className="w-4 h-4 text-zinc-500" />
-              <span>My Profile</span>
-            </Link>
+              <Link
+                href="/access-token"
+                onClick={() => setIsProfileOpen(false)}
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left"
+              >
+                <KeyRound className="w-4 h-4 text-zinc-400" />
+                <span>Access Token</span>
+              </Link>
 
-            {/* Option 2: Access Token */}
-            <Link
-              href="/access-token"
-              onClick={() => setIsProfileOpen(false)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 transition-colors text-left"
-            >
-              <KeyRound className="w-4 h-4 text-zinc-500" />
-              <span>Access Token</span>
-            </Link>
+              <div className="my-1.5 px-4 py-2 border-y border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                  <Palette className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>Theme</span>
+                </span>
+                <ThemeSwitcher compact />
+              </div>
 
-            {/* Option 3: Log Out */}
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>{isLoggingOut ? "Logging out..." : "Log out"}</span>
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{isLoggingOut ? "Logging out..." : "Log out"}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

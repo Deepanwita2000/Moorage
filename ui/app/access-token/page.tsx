@@ -15,6 +15,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { api, API_BASE_URL } from "@/lib/api";
+import PaginationBar, { extractPaginationMeta } from "@/components/PaginationBar";
 
 // Row shown in the table. The secret token value is intentionally NOT part of this type.
 interface TokenRow {
@@ -50,6 +51,16 @@ function formatDate(value?: string | null) {
   return isNaN(d.getTime()) ? "—" : d.toLocaleString();
 }
 
+function isTokenExpired(
+  expiresAt: string | null | undefined,
+  nowMs: number | null,
+): boolean {
+  if (!expiresAt || nowMs === null) return false;
+  const expiresMs = new Date(expiresAt).getTime();
+  if (isNaN(expiresMs)) return false;
+  return expiresMs < nowMs;
+}
+
 export default function AccessTokenPage() {
   const [tokens, setTokens] = useState<TokenRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -59,6 +70,14 @@ export default function AccessTokenPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState<number | null>(null);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [hasNext, setHasNext] = useState<boolean | null>(null);
+  const [hasPrev, setHasPrev] = useState<boolean | null>(null);
 
   // Create form
   const [showForm, setShowForm] = useState(false);
@@ -80,28 +99,46 @@ export default function AccessTokenPage() {
 
   // One-time reveal of a freshly created token (memory only, cleared on dismiss)
   const [newToken, setNewToken] = useState<string | null>(null);
+  const [newTokenUsername, setNewTokenUsername] = useState<string>("");
   const [copied, setCopied] = useState(false);
+  const [copiedCommand, setCopiedCommand] = useState(false);
 
   const handleRefresh = () => setRefreshKey((k) => k + 1);
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage === currentPage || isLoading) return;
+    if (totalPages !== null && newPage > totalPages) return;
+    setCurrentPage(newPage);
+  };
   const hasMissingIds = tokens.some((t) => !t.id);
 
-  const copyToClipboard = async (text: string) => {
+  const copyToClipboard = async (
+    text: string,
+    target: "token" | "command" = "token",
+  ) => {
     if (typeof navigator === "undefined" || !navigator.clipboard) {
       setErrorMsg("Clipboard is not available in this browser.");
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      if (target === "command") {
+        setCopiedCommand(true);
+        setTimeout(() => setCopiedCommand(false), 2500);
+      } else {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      }
     } catch {
-      setErrorMsg("Failed to copy token to clipboard.");
+      setErrorMsg("Failed to copy to clipboard.");
     }
   };
 
   const dismissNewToken = () => {
     setNewToken(null);
+    setNewTokenUsername("");
     setCopied(false);
+    setCopiedCommand(false);
   };
 
   const closeEditModal = () => {
@@ -130,7 +167,7 @@ export default function AccessTokenPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [editTarget, deleteTarget, isSaving, isDeleting]);
 
-  // List tokens: GET /auth/my-token/
+  // List tokens: GET /auth/my-token/?page=<page>
   useEffect(() => {
     let isCancelled = false;
 
@@ -139,18 +176,27 @@ export default function AccessTokenPage() {
       setErrorMsg("");
 
       try {
-        const res = await api.getMyToken();
+        const res = await api.getMyToken(currentPage);
         if (isCancelled) return;
 
+        setNowMs(Date.now());
         if (res.RES && res.data) {
+          const meta = extractPaginationMeta(res);
           setTokens(normalizeTokens(res.data));
+          setTotalCount(meta.count);
+          setTotalPages(meta.totalPages);
+          setHasNext(meta.hasNext);
+          setHasPrev(meta.hasPrev);
         } else {
           setTokens([]);
+          if (currentPage > 1) {
+            setHasNext(false);
+          }
           if (!res.RES && res.msg) setErrorMsg(res.msg);
         }
       } catch {
         if (!isCancelled) {
-          setErrorMsg("Could not connect to API server at " + API_BASE_URL);
+          // setErrorMsg("Could not connect to API server at " + API_BASE_URL);
           setTokens([]);
         }
       } finally {
@@ -159,11 +205,15 @@ export default function AccessTokenPage() {
     }
 
     loadTokens();
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 60000);
 
     return () => {
       isCancelled = true;
+      clearInterval(timer);
     };
-  }, [refreshKey]);
+  }, [refreshKey, currentPage]);
 
   // Create token: POST /auth/my-token/
   const handleGenerateToken = async (e: React.FormEvent) => {
@@ -199,8 +249,14 @@ export default function AccessTokenPage() {
 
       if (res.RES && res.data) {
         if (res.data.token) {
+          const fallbackUsername =
+            typeof window !== "undefined"
+              ? localStorage.getItem("username") || ""
+              : "";
           setNewToken(res.data.token);
+          setNewTokenUsername(res.data.username || fallbackUsername);
           setCopied(false);
+          setCopiedCommand(false);
         }
         setSuccessMsg(res.msg || "Access token created successfully.");
         setName("");
@@ -208,7 +264,11 @@ export default function AccessTokenPage() {
         setExpiryOption("30");
         setCustomDays("90");
         setShowForm(false);
-        handleRefresh();
+        if (currentPage !== 1) {
+          setCurrentPage(1);
+        } else {
+          handleRefresh();
+        }
       } else {
         setErrorMsg(res.msg || "Failed to generate access token.");
       }
@@ -295,10 +355,14 @@ export default function AccessTokenPage() {
       const res = await api.deleteMyToken(id);
 
       if (res.RES) {
-        setTokens((prev) => prev.filter((t) => t.id !== id));
         setDeleteTarget(null);
         dismissNewToken();
         setSuccessMsg(res.msg || "Access token deleted.");
+        if (tokens.length === 1 && currentPage > 1) {
+          setCurrentPage((p) => p - 1);
+        } else {
+          handleRefresh();
+        }
       } else {
         setDeleteTarget(null);
         setErrorMsg(res.msg || "Failed to delete access token.");
@@ -361,6 +425,14 @@ export default function AccessTokenPage() {
         </div>
       </div>
 
+      {/* Error Notification */}
+      {errorMsg && (
+        <div className="p-4 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-400 text-xs flex items-center gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Success Notification */}
       {successMsg && (
         <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
@@ -408,31 +480,74 @@ export default function AccessTokenPage() {
             </button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2">
-            <input
-              type="text"
-              readOnly
-              value={newToken}
-              onFocus={(e) => e.currentTarget.select()}
-              className="flex-1 font-mono text-xs px-3.5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
-            />
-            <button
-              type="button"
-              onClick={() => copyToClipboard(newToken)}
-              className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy token</span>
-                </>
-              )}
-            </button>
+          {/* Run: moor login <username> */}
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-semibold tracking-wider text-zinc-700 dark:text-zinc-300">
+              1.Run
+            </h3>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                readOnly
+                value={`moor login ${newTokenUsername || "<username>"}`}
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 font-mono text-xs px-3.5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  copyToClipboard(
+                    `moor login ${newTokenUsername || "<username>"}`,
+                    "command",
+                  )
+                }
+                className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copiedCommand ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy command</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-xs font-semibold  text-zinc-700 dark:text-zinc-300">
+              2.At the password prompt, enter the personal access token.
+            </h3>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                readOnly
+                value={newToken}
+                onFocus={(e) => e.currentTarget.select()}
+                className="flex-1 font-mono text-xs px-3.5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+              />
+              <button
+                type="button"
+                onClick={() => copyToClipboard(newToken, "token")}
+                className="px-3.5 py-2 text-xs font-medium rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:hover:bg-zinc-100 dark:text-zinc-900 transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy token</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -585,20 +700,20 @@ export default function AccessTokenPage() {
                 </tr>
               ) : (
                 tokens.map((t, index) => {
-                  const expired = !!t.expires_at && new Date(t.expires_at).getTime() < Date.now();
+                  const expired = isTokenExpired(t.expires_at, nowMs);
                   const canAct = !!t.id;
 
                   let statusLabel = "Active";
                   let statusClass =
                     "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
-                  if (t.is_active === false) {
-                    statusLabel = "Inactive";
-                    statusClass =
-                      "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700";
-                  } else if (expired) {
+                  if (expired) {
                     statusLabel = "Expired";
                     statusClass =
                       "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800";
+                  } else if (t.is_active === false) {
+                    statusLabel = "Inactive";
+                    statusClass =
+                      "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700";
                   }
 
                   return (
@@ -615,7 +730,13 @@ export default function AccessTokenPage() {
                       <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
                         {formatDate(t.updated_at)}
                       </td>
-                      <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                      <td
+                        className={`px-4 py-3 text-xs whitespace-nowrap ${
+                          expired
+                            ? "text-red-600 dark:text-red-400 font-medium"
+                            : "text-zinc-600 dark:text-zinc-400"
+                        }`}
+                      >
                         {t.expires_at ? formatDate(t.expires_at) : "Never"}
                       </td>
                       <td className="px-4 py-3">
@@ -656,6 +777,17 @@ export default function AccessTokenPage() {
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          hasNext={hasNext}
+          hasPrev={hasPrev}
+          itemCount={tokens.length}
+          isLoading={isLoading}
+          onPageChange={handlePageChange}
+        />
       </div>
 
       {/* Edit modal */}
