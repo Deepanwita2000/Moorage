@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from accounts.models import CliToken
 
-
+# removed
 class CliTokenSerializer(serializers.ModelSerializer):
 
     class Meta:
@@ -20,3 +20,6 @@ class CliTokenSerializer(serializers.ModelSerializer):
             "updated_at",
             "expires_at"
         )
+
+
+      

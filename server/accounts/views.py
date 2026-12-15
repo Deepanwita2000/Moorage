@@ -105,7 +105,15 @@ class MyAccessToken(BaseClass):
     def list(self, request):
         tokens = CliToken.objects.filter(
             user=request.user
-        ).order_by("-created_at")
+        ).order_by("-created_at").values(
+            "id",
+            "name",
+            "description",
+            "created_at",
+            "updated_at",
+            "expires_at",
+            "is_active"
+        )
 
         paginator = Paginator(tokens, 10)
         page = request.query_params.get("page", 1)
@@ -117,6 +125,8 @@ class MyAccessToken(BaseClass):
         except EmptyPage:
             page_obj = paginator.page(paginator.num_pages)
 
+        data = list(page_obj)
+
         return Response({
             "RES": True,
             "count": paginator.count,
@@ -124,8 +134,32 @@ class MyAccessToken(BaseClass):
             "current_page": page_obj.number,
             "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
             "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
-            "data": CliTokenSerializer(page_obj, many=True).data
+            "data": data
         })
+    # def list(self, request):
+    #     tokens = CliToken.objects.filter(
+    #         user=request.user
+    #     ).order_by("-created_at")
+
+    #     paginator = Paginator(tokens, 10)
+    #     page = request.query_params.get("page", 1)
+
+    #     try:
+    #         page_obj = paginator.page(page)
+    #     except PageNotAnInteger:
+    #         page_obj = paginator.page(1)
+    #     except EmptyPage:
+    #         page_obj = paginator.page(paginator.num_pages)
+
+    #     return Response({
+    #         "RES": True,
+    #         "count": paginator.count,
+    #         "total_pages": paginator.num_pages,
+    #         "current_page": page_obj.number,
+    #         "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+    #         "previous_page": page_obj.previous_page_number() if page_obj.has_previous() else None,
+    #         "data": CliTokenSerializer(page_obj, many=True).data
+    #     })
 
 
 
