@@ -4,6 +4,7 @@ URL prefix: /logic/views/edit/<basename>/
 """
 from rest_framework.response import Response
 from accounts.common import BaseClass,BaseAdminClass
+from logic.models import MarkdownTemplate
 from repo import models
 from accounts.models import User
 
@@ -101,3 +102,44 @@ class EditUser(BaseAdminClass):
                 "RES": False,
                 "msg": "Unable to update user."
             })
+
+
+class EditMarkdownTemplate(BaseClass):
+
+    """
+    Edit Markdown Template API
+
+    POST    /logic/views/edit/markdown-template/
+    {
+    "id": "your-template-uuid",
+    "name": "Updated Template",
+    "markdown": "# Updated Markdown"
+}
+    """
+
+    def create(self, request):
+        template_id = request.data.get("id")
+        name = request.data.get("name")
+        markdown = request.data.get("markdown")
+        if not template_id:
+            return Response({"RES": False,"msg": "Template ID is required."})
+        if name is None and markdown is None:
+            return Response({"RES": False,"msg": "At least one field (name or markdown) is required."})
+
+        try:
+            template = MarkdownTemplate.objects.get(id=template_id,created_by=request.user)
+        except MarkdownTemplate.DoesNotExist:
+            return Response({"RES": False,"msg": "Markdown template not found."})
+
+        if name is not None:
+            if not isinstance(name, str) or not name.strip():
+                return Response({"RES": False,"msg": "Template name cannot be empty."})
+            template.name = name.strip()
+
+        if markdown is not None:
+            if not isinstance(markdown, str):
+                return Response({"RES": False,"msg": "Markdown must be a string."})
+            template.markdown = markdown
+
+        template.save()
+        return Response({"RES": True,"msg": "Markdown template updated successfully."})

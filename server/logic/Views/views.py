@@ -12,6 +12,8 @@ from accounts.models import User
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Count
 from django.conf import settings
+from logic.models import MarkdownTemplate
+from rest_framework.viewsets import ViewSet
 # ---------------------------------------------------------------------------
 # Repository – Read
 # ---------------------------------------------------------------------------
@@ -22,43 +24,52 @@ class MyRepository(BaseClass):
 
     list     GET  /logic/views/view/my-repository/?page=<>&size=<>
     retrieve GET  /logic/views/view/my-repository/<id>/
+    Note: if total_count exceed 100 then pagination will follow backend(is_required=T) or else it will follow frontend(is_required=F)
     """
-    # TODO need to check annotate part
+    
     def list(self, request):
-            paginator = PageNumberPagination()
-            paginator.page_size = request.GET.get("size", 10)
-    
-            repos = Repository.objects.filter(created_by=request.user ).annotate(
-                tag_count=Count("tags" , distinct=True), manifest_count=Count("manifests", distinct=True),
-                ).order_by("-created_at")
-    
-            page = paginator.paginate_queryset(repos, request)
-    
-            data = [
-                {
-                    "id": repo.id,
-                    "name": repo.name,
-                    "description": repo.description,
-                    # "icon": f"media/{(repo.icon.name)}" if repo.icon else None,#request.build_absolute_uri(repo.icon.url) if repo.icon else None,
-                    "icon": f"{settings.MEDIA_URL}{repo.icon.name}" if repo.icon else None,
-                    "tag_count": repo.tag_count,
-                    "manifest_count": repo.manifest_count,
-                    "created_at": repo.created_at,
-                    "updated_at": repo.updated_at,
-                    "markdown": repo.markdown
-                }
-                for repo in page
-            ]
-            return Response({
-                "RES": True,
-                "data": data,
-                "count": paginator.page.paginator.count,
-                "next": paginator.get_next_link(),
-                "previous": paginator.get_previous_link()
-            })
 
+        repos = Repository.objects.filter(
+            created_by=request.user
+        ).annotate(
+            tag_count=Count("tags", distinct=True),
+            manifest_count=Count("manifests", distinct=True)
+        ).order_by("-created_at")
+
+        total_count =  repos.count()
+        pagination_required = total_count > 4 #TODO need to discuss about the number
+
+        if pagination_required:
+            paginator = PageNumberPagination()
+            paginator.page_size = int(request.GET.get("size", 10))
+            repos = paginator.paginate_queryset(repos, request)
+
+        data = [
+            {
+                "id": repo.id,
+                "name": repo.name,
+                "description": repo.description,
+                "icon": f"{settings.MEDIA_URL}{repo.icon.name}" if repo.icon else None,
+                "tag_count": repo.tag_count,
+                "manifest_count": repo.manifest_count,
+                "created_at": repo.created_at,
+                "updated_at": repo.updated_at
+            }
+            for repo in repos
+        ]
+
+        return Response({
+            "RES": True,
+            "is_required": pagination_required,
+            "data": data,
+            "count": total_count,
+            "next": paginator.get_next_link() if pagination_required else None,
+            "previous": paginator.get_previous_link() if pagination_required else None
+        })
+    
     def retrieve(self, request, pk=None):
             # TODO remove manifest count, total size of the repo
+            # print(pk)
             try:
                 repo = Repository.objects.get(id=pk, created_by=request.user)
             except Repository.DoesNotExist:
@@ -68,7 +79,6 @@ class MyRepository(BaseClass):
                 "id": repo.id,
                 "name": repo.name,
                 "description": repo.description,
-                # "icon": request.build_absolute_uri(repo.icon.url) if repo.icon else None,
                 "icon": f"{settings.MEDIA_URL}{repo.icon.name}" if repo.icon else None,
                 "tag_count": repo.tags.count(),
                 "manifest_count": repo.manifests.count(),
@@ -77,8 +87,6 @@ class MyRepository(BaseClass):
                 "markdown": repo.markdown
             }
             return Response({"RES": True,"msg": "", "data": data})
-
-  
 
 class BlobViewSet(BaseClass):
     """
@@ -116,21 +124,9 @@ class BlobViewSet(BaseClass):
             except Exception:
                 continue
 
-        qs = Blob.objects.filter(
-            digest__in=blob_digests
-        ).values(
-            "digest",
-            "size",
-            "created_at"
-        )
-
+        qs = Blob.objects.filter(digest__in=blob_digests).values("digest","size","created_at")
         data = list(qs)
-
-        return Response({
-            "RES": True,
-            "msg": "",
-            "data": data
-        })
+        return Response({"RES": True,"msg": "","data": data})
 
    
 class ManifestViewSet(BaseClass):
@@ -154,19 +150,6 @@ class ManifestViewSet(BaseClass):
     
             return Response({"RES": True,"msg": "","data": manifest})
 
-    # def list(self, request):
-    #     repo_id = request.query_params.get("repo")
-    #     qs = Manifest.objects.filter(repositories__repository_id=repo_id,repositories__repository__created_by=request.user)
-    #     serializer = ManifestSerializer(qs, many=True)
-    #     return Response({"RES": True, "msg": "", "data": serializer.data})
-
-    # def retrieve(self, request, pk=None):
-    #     try:
-    #        manifest= Manifest.objects.get(digest=pk,repositories__repository__created_by=request.user)
-    #     except Manifest.DoesNotExist:
-    #         return Response({"RES": False, "msg": "Manifest not found.", "data": ""})
-    #     serializer = ManifestSerializer(manifest)
-    #     return Response({"RES": True, "msg": "", "data": serializer.data})
     
 
 # ---------------------------------------------------------------------------
@@ -282,3 +265,54 @@ class ViewUser(BaseAdminClass):
         except User.DoesNotExist:
             return Response({"RES": False, "msg": "User not found"})
         return Response({"RES": True, "data":user})
+
+
+# Markdown Templates
+class MarkdownTemplateViewSet(BaseClass):
+    """
+    To View My Markdown Template API
+
+    GET      /logic/views/view/markdown-template/
+    GET      /logic/views/view/markdown-template/<id>/
+    """
+
+    def list(self, request):
+        templates = MarkdownTemplate.objects.filter(created_by=request.user).order_by("-created_at").values("id", "name","created_at", "updated_at")
+        paginator = Paginator(templates, request.GET.get("size", 10))
+        page_number = request.GET.get("page", 1)
+
+        try:
+            page = paginator.page(page_number)
+        except PageNotAnInteger:
+            page = paginator.page(1)
+        except EmptyPage:
+            page = paginator.page(paginator.num_pages)
+
+        return Response({
+            "RES": True,
+            "msg": "",
+            "data": list(page),
+            "count": paginator.count,
+            "total_pages": paginator.num_pages,
+            "current_page": page.number,
+            "next": page.next_page_number() if page.has_next() else None,
+            "previous": page.previous_page_number() if page.has_previous() else None
+        })
+    def retrieve(self, request, pk=None):
+        try:
+            template = MarkdownTemplate.objects.filter(id=pk,created_by=request.user).values("id","name","markdown","created_at","updated_at").get()
+        except MarkdownTemplate.DoesNotExist:
+            return Response({"RES": False,"msg": "Markdown template not found.","data": ""})
+
+        return Response({"RES": True,"msg": "","data": template})
+
+
+
+class AllMarkdownTemplateViewSet(ViewSet):
+    """
+    To View All Markdown Templates
+    GET      /logic/views/view/all-markdown-templates/
+    """
+    def list(self, request):
+        templates = MarkdownTemplate.objects.all().order_by("-created_at").values("id","name")
+        return Response({"RES": True,"data": list(templates)})
